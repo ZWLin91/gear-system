@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>器材归还登记</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 600px; margin: 0 auto; }
+        .header { text-align: center; color: white; margin-bottom: 25px; }
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .form-card { background: white; border-radius: 20px; padding: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        .section { margin-bottom: 25px; }
+        .section-title { font-size: 16px; color: #333; font-weight: 600; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        .item-row { display: flex; gap: 10px; margin-bottom: 12px; align-items: center; }
+        .item-input, .qty-input { padding: 12px 15px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 14px; }
+        .item-input { flex: 1; }
+        .qty-input { width: 100px; }
+        input:focus { outline: none; border-color: #fc4a1a; }
+        .btn-add { width: 100%; padding: 12px; border: 2px dashed #fc4a1a; background: #fff5f0; color: #fc4a1a; border-radius: 10px; font-size: 14px; cursor: pointer; transition: all 0.3s; }
+        .btn-add:hover { background: #fc4a1a; color: white; border-style: solid; }
+        .btn-delete { padding: 8px 12px; background: #ff6b6b; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 12px; }
+        .form-group { margin-bottom: 18px; }
+        .form-label { display: block; font-size: 14px; color: #555; margin-bottom: 8px; font-weight: 500; }
+        .form-input { width: 100%; padding: 14px 15px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 15px; }
+        .signature-pad { border: 2px solid #e0e0e0; border-radius: 10px; height: 150px; background: #fafafa; position: relative; }
+        .signature-pad canvas { width: 100%; height: 100%; border-radius: 10px; }
+        .btn-clear { position: absolute; top: 10px; right: 10px; padding: 6px 12px; background: #999; color: white; border: none; border-radius: 6px; font-size: 12px; cursor: pointer; }
+        .btn-submit { width: 100%; padding: 18px; background: linear-gradient(135deg, #fc4a1a 0%, #f7b733 100%); color: white; border: none; border-radius: 12px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 20px; transition: all 0.3s; }
+        .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(252,74,26,0.4); }
+        .back-link { text-align: center; margin-top: 20px; }
+        .back-link a { color: white; text-decoration: none; opacity: 0.9; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📥 器材归还登记</h1>
+            <p>请填写归还信息</p>
+        </div>
+        
+        <div class="form-card">
+            <div class="section">
+                <div class="section-title">📦 归还物品</div>
+                <div id="itemsList">
+                    <div class="item-row">
+                        <input type="text" class="item-input" placeholder="物品名称">
+                        <input type="number" class="qty-input" placeholder="数量" min="1">
+                    </div>
+                </div>
+                <button type="button" class="btn-add" onclick="addItem()">+ 添加物品</button>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">👤 归还信息</div>
+                <div class="form-group">
+                    <label class="form-label">专业队名称</label>
+                    <input type="text" class="form-input" id="teamName" placeholder="请输入专业队名称">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">姓名</label>
+                    <input type="text" class="form-input" id="userName" placeholder="请输入姓名">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">电话</label>
+                    <input type="tel" class="form-input" id="phone" placeholder="请输入联系电话">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">归还时间</label>
+                    <input type="text" class="form-input" id="returnTime" readonly>
+                </div>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">✍️ 签字确认</div>
+                <div class="signature-pad">
+                    <canvas id="signatureCanvas"></canvas>
+                    <button type="button" class="btn-clear" onclick="clearSignature()">清除</button>
+                </div>
+            </div>
+            
+            <button type="button" class="btn-submit" onclick="submitForm()">确认归还</button>
+        </div>
+        
+        <div class="back-link">
+            <a href="index.html">← 返回首页</a>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script>
+        document.getElementById('returnTime').value = new Date().toLocaleString('zh-CN');
+        
+        function addItem() {
+            const list = document.getElementById('itemsList');
+            const row = document.createElement('div');
+            row.className = 'item-row';
+            row.innerHTML = `
+                <input type="text" class="item-input" placeholder="物品名称" list="inventoryList">
+                <input type="number" class="qty-input" placeholder="数量" min="1">
+                <button type="button" class="btn-delete" onclick="this.parentElement.remove()">删除</button>
+            `;
+            list.appendChild(row);
+        }
+        
+        const canvas = document.getElementById('signatureCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width - 4;
+            canvas.height = rect.height - 4;
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        function startDraw(e) {
+            isDrawing = true;
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX || e.touches[0].clientX) - rect.left;
+            const y = (e.clientY || e.touches[0].clientY) - rect.top;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+        
+        function draw(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX || e.touches[0].clientX) - rect.left;
+            const y = (e.clientY || e.touches[0].clientY) - rect.top;
+            ctx.lineTo(x, y);
+            ctx.stroke();
+        }
+        
+        function endDraw() { isDrawing = false; }
+        
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', endDraw);
+        canvas.addEventListener('mouseout', endDraw);
+        canvas.addEventListener('touchstart', startDraw);
+        canvas.addEventListener('touchmove', draw);
+        canvas.addEventListener('touchend', endDraw);
+        
+        function clearSignature() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+        
+        function submitForm() {
+            const items = [];
+            document.querySelectorAll('.item-row').forEach(row => {
+                const name = row.querySelector('.item-input').value.trim();
+                const qty = row.querySelector('.qty-input').value;
+                if (name && qty) items.push({name, qty: parseInt(qty)});
+            });
+            
+            if (items.length === 0) { alert('请至少填写一个归还物品'); return; }
+            
+            const team = document.getElementById('teamName').value.trim();
+            const name = document.getElementById('userName').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            
+            if (!team) { alert('请填写专业队名称'); return; }
+            if (!name) { alert('请填写姓名'); return; }
+            if (!phone) { alert('请填写电话'); return; }
+            
+            if (ctx.getImageData(0, 0, canvas.width, canvas.height).data.every(v => v === 0)) {
+                alert('请签字确认'); return;
+            }
+            
+            returnItems(items);
+            addRecord({ type: 'return', items: items, team: team, name: name, phone: phone });
+            
+            alert('归还登记成功！\n\n归还物品：' + items.map(i => i.name + 'x' + i.qty).join(', ') + '\n归还人：' + name + '\n专业队：' + team);
+            window.location.href = 'index.html';
+        }
+    </script>
+    
+    <datalist id="inventoryList"></datalist>
+    <script>
+        const inv = getInventory();
+        document.getElementById('inventoryList').innerHTML = inv.map(i => '<option value="' + i.name + '">').join('');
+    </script>
+</body>
+</html>

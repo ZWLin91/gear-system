@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>借还记录查询</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header { text-align: center; color: white; margin-bottom: 25px; }
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .back-link { text-align: center; margin-bottom: 20px; }
+        .back-link a { color: white; text-decoration: none; opacity: 0.9; }
+        .filter-tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.3s; background: rgba(255,255,255,0.3); color: white; }
+        .tab.active { background: white; color: #11998e; }
+        .records-card { background: white; border-radius: 20px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); max-height: 70vh; overflow-y: auto; }
+        .record-item { border-bottom: 1px solid #eee; padding: 15px 0; }
+        .record-item:last-child { border-bottom: none; }
+        .record-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .record-type { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; color: white; }
+        .record-type.borrow { background: linear-gradient(135deg, #fc4a1a 0%, #f7b733 100%); }
+        .record-type.return { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .record-time { color: #999; font-size: 12px; }
+        .record-team { font-size: 14px; color: #333; font-weight: 600; margin-bottom: 8px; }
+        .record-user { font-size: 13px; color: #666; margin-bottom: 8px; }
+        .record-items { background: #f8f9ff; border-radius: 10px; padding: 12px; }
+        .record-items-title { font-size: 12px; color: #999; margin-bottom: 8px; }
+        .record-item-list { display: flex; flex-wrap: wrap; gap: 8px; }
+        .record-tag { background: white; border: 1px solid #e0e0e0; padding: 4px 10px; border-radius: 6px; font-size: 13px; color: #333; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+        .empty-icon { font-size: 60px; margin-bottom: 15px; }
+        .date-filter { display: flex; gap: 10px; align-items: center; margin-bottom: 15px; flex-wrap: wrap; }
+        .date-filter select, .date-filter input { padding: 10px 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 13px; }
+        .date-filter select:focus { outline: none; border-color: #11998e; }
+        .export-section { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; align-items: center; }
+        .export-btn { padding: 10px 16px; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        .export-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(17,153,142,0.3); }
+        .export-info { font-size: 12px; color: #999; }
+        .date-range-info { font-size: 12px; color: #11998e; margin-left: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📋 借还记录查询</h1>
+            <p>查看所有借用和归还记录</p>
+        </div>
+        
+        <div class="back-link">
+            <a href="index.html">← 返回首页</a>
+        </div>
+        
+        <div class="filter-tabs">
+            <button class="tab active" onclick="filterRecords('all')">全部</button>
+            <button class="tab" onclick="filterRecords('borrow')">仅借出</button>
+            <button class="tab" onclick="filterRecords('return')">仅归还</button>
+        </div>
+        
+        <div class="date-filter">
+            <label>时间范围：</label>
+            <select id="monthRange" onchange="updateDateRange()">
+                <option value="1">近1个月</option>
+                <option value="3">近3个月</option>
+                <option value="6" selected>近6个月</option>
+            </select>
+            <span class="date-range-info" id="dateRangeInfo"></span>
+        </div>
+        
+        <div class="export-section">
+            <button class="export-btn" onclick="exportRecords('all')">📥 导出全部</button>
+            <button class="export-btn" onclick="exportRecords('borrow')">📤 导出借出记录</button>
+            <button class="export-btn" onclick="exportRecords('return')">📥 导出归还记录</button>
+            <span class="export-info">（最多导出6个月内数据）</span>
+        </div>
+        
+        <div class="records-card" id="recordsList">
+            <div class="empty-state">
+                <div class="empty-icon">📭</div>
+                <p>暂无记录</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script>
+        let currentFilter = 'all';
+        let currentMonthRange = 6;
+        
+        function getDateRange() {
+            const now = new Date();
+            const startDate = new Date();
+            startDate.setMonth(startDate.getMonth() - currentMonthRange);
+            return { start: startDate, end: now };
+        }
+        
+        function updateDateRange() {
+            currentMonthRange = parseInt(document.getElementById('monthRange').value);
+            const range = getDateRange();
+            document.getElementById('dateRangeInfo').textContent = range.start.toLocaleDateString('zh-CN') + ' 至 ' + range.end.toLocaleDateString('zh-CN');
+            renderRecords(currentFilter);
+        }
+        
+        function parseRecordTime(timeStr) {
+            try { return new Date(timeStr); } catch { return null; }
+        }
+        
+        function isInDateRange(record) {
+            const range = getDateRange();
+            const recordTime = parseRecordTime(record.time);
+            if (!recordTime) return true;
+            return recordTime >= range.start && recordTime <= range.end;
+        }
+        
+        function renderRecords(filter = 'all') {
+            const records = getRecords();
+            let filtered = records;
+            if (filter === 'borrow') filtered = records.filter(r => r.type === 'borrow' && isInDateRange(r));
+            else if (filter === 'return') filtered = records.filter(r => r.type === 'return' && isInDateRange(r));
+            else filtered = records.filter(r => isInDateRange(r));
+            
+            const list = document.getElementById('recordsList');
+            if (filtered.length === 0) {
+                list.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><p>暂无' + (filter === 'all' ? '' : filter === 'borrow' ? '借出' : '归还') + '记录</p></div>';
+                return;
+            }
+            
+            list.innerHTML = filtered.map(record => `
+                <div class="record-item">
+                    <div class="record-header">
+                        <span class="record-type ${record.type}">${record.type === 'borrow' ? '📤 借出' : '📥 归还'}</span>
+                        <span class="record-time">${record.time}</span>
+                    </div>
+                    <div class="record-team">🏢 ${record.team}</div>
+                    <div class="record-user">👤 ${record.name} | 📞 ${record.phone}</div>
+                    <div class="record-items">
+                        <div class="record-items-title">物品清单</div>
+                        <div class="record-item-list">${record.items.map(item => `<span class="record-tag">${item.name} ×${item.qty}</span>`).join('')}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function filterRecords(type) {
+            currentFilter = type;
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+            renderRecords(type);
+        }
+        
+        function exportRecords(type) {
+            let records = getRecords();
+            if (type === 'borrow') records = records.filter(r => r.type === 'borrow');
+            else if (type === 'return') records = records.filter(r => r.type === 'return');
+            records = records.filter(r => isInDateRange(r));
+            
+            if (records.length === 0) { alert('没有可导出的记录'); return; }
+            
+            let csvContent = '\uFEFF';
+            csvContent += '序号,类型,时间,专业队名称,姓名,联系电话,物品清单\n';
+            
+            records.forEach((record, index) => {
+                const itemsStr = record.items.map(i => i.name + '×' + i.qty).join('; ');
+                const typeStr = record.type === 'borrow' ? '借出' : '归还';
+                csvContent += [index + 1, typeStr, record.time, record.team, record.name, record.phone, itemsStr].join(',') + '\n';
+            });
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const date = new Date().toLocaleDateString('zh-CN').replace(/\//g, '-');
+            link.href = URL.createObjectURL(blob);
+            link.download = `借还记录_${type === 'all' ? '全部' : type === 'borrow' ? '借出' : '归还'}_${date}.csv`;
+            link.click();
+            alert(`成功导出 ${records.length} 条记录`);
+        }
+        
+        updateDateRange();
+    </script>
+</body>
+</html>
